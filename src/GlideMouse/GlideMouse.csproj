@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Glide.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Company>GlideMouse contributors</Company>
+    <Description>Mouse settings and swipe navigation for Windows</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GlideMouse.Tests" />
+  </ItemGroup>
+</Project>
