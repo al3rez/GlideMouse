@@ -4,7 +4,6 @@ using System.Threading;
 using System.Drawing;
 using System.Windows.Forms;
 
-
 namespace GlideMouse;
 
 class Program
@@ -25,6 +24,14 @@ class Program
             Environment.ExitCode = 1;
             if (interactive)
                 MessageBox.Show(ex.Message, "GlideMouse", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            else if (args.Length >= 2 && args[0] == "--render")
+            {
+                try
+                {
+                    File.WriteAllText(args[1] + ".issues", ex.ToString());
+                }
+                catch (Exception io) when (io is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
     static void Run(string[] args, bool quiet)
@@ -50,7 +57,18 @@ class Program
         }
         if (args.Length is 2 or 4 or 5 && args[0] == "--render")
         {
-            using var window = new MainWindow(true);
+            // Top-level forms can be constrained to the runner's virtual desktop.
+            // Host the sample as a borderless child so the requested client size
+            // is independent of the current screen resolution and frame metrics.
+            using var host = new Panel();
+            using var window = new MainWindow(true)
+            {
+                TopLevel = false,
+                FormBorderStyle = FormBorderStyle.None,
+                MinimumSize = Size.Empty
+            };
+            host.Controls.Add(window);
+            _ = host.Handle;
             void Init(Control c)
             {
                 _ = c.Handle;
@@ -61,12 +79,13 @@ class Program
             window.PerformLayout();
             if (args.Length >= 4)
             {
-                window.MinimumSize = Size.Empty;
                 int w = int.Parse(args[2]), h = int.Parse(args[3]);
                 if (w is < 480 or > 4096 || h is < 320 or > 3072)
                     throw new ArgumentOutOfRangeException(nameof(args));
                 window.ClientSize = new Size(w, h);
                 window.PerformLayout();
+                if (window.ClientSize != new Size(w, h))
+                    throw new InvalidOperationException($"Requested {w}x{h}, got {window.ClientSize}");
             }
             if (args.Length == 5)
             {
@@ -83,11 +102,8 @@ class Program
                 File.WriteAllLines(args[1] + ".issues", issues);
                 Environment.ExitCode = 2;
             }
-            using var full = new Bitmap(window.Width, window.Height);
-            window.DrawToBitmap(full, new Rectangle(Point.Empty, window.Size));
-            int edge = (window.Width - window.ClientSize.Width) / 2;
-            var rect = new Rectangle(new Point(edge, window.Height - window.ClientSize.Height - edge), window.ClientSize);
-            using var client = full.Clone(rect, full.PixelFormat);
+            using var client = new Bitmap(window.ClientSize.Width, window.ClientSize.Height);
+            window.DrawToBitmap(client, window.ClientRectangle);
             window.DrawDropDowns(client);
             client.Save(args[1], System.Drawing.Imaging.ImageFormat.Png);
             return;
